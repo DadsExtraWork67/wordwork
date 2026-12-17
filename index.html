@@ -108,6 +108,18 @@ textarea{min-height:120px;resize:vertical;line-height:1.5}
 table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--line);white-space:nowrap}
 th{color:var(--soft);font-weight:500;border-top:0}
+.viz{display:grid;justify-items:center;max-width:100%;overflow-x:auto}.viz svg{max-width:100%;height:auto}
+.vert{font:600 1.7rem ui-monospace,Menlo,Consolas,monospace;margin:0;line-height:1.35;text-align:left}
+.pv{width:auto;font-size:1rem}.pv th{font-size:.75rem;text-align:center;padding:4px 10px}.pv td{font:600 1.6rem var(--body);text-align:center;border:1px solid var(--line);padding:6px 14px}
+.qtext{font-size:1.3rem;font-weight:500;max-width:640px;margin:0;white-space:pre-wrap}
+.lesson{max-width:600px;text-align:left;font-size:1.12rem;display:grid;gap:10px}.lesson p{margin:0}
+.steps{text-align:left;max-width:600px;display:grid;gap:8px;margin:0;padding-left:1.4em}
+.stagelabel{font-size:.85rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.answer{justify-items:center;width:100%}
+.choices.sym{grid-template-columns:repeat(3,1fr);max-width:300px}.choices.sym .btn{text-align:center;font-size:1.5rem}
+.fact{font:800 3rem var(--display);margin:0;font-variant-numeric:tabular-nums}
+.lvl{display:inline-block;font-size:.78rem;padding:2px 10px;border-radius:99px;background:var(--line);color:var(--ink);width:max-content}.lvl.l1{background:color-mix(in srgb,var(--sun) 35%,transparent)}.lvl.l2{background:var(--good-bg);color:var(--good)}.lvl.l3{background:var(--good);color:#fff}
+details.unit{border-top:1px solid var(--line);padding:10px 0}details.unit summary{cursor:pointer;font-weight:600}details.unit .item:first-of-type{border-top:0}
 .sync{max-width:860px;margin:26px auto 0;font-size:.82rem;color:var(--soft)}
 .note{background:color-mix(in srgb,var(--sun) 18%,var(--card));border:1px solid var(--sun);border-radius:12px;padding:12px 16px;font-size:.92rem}
 </style>
@@ -115,6 +127,7 @@ th{color:var(--soft);font-weight:500;border-top:0}
 
 <script src="config.js?v=2"></script>
 <script src="words.js?v=1"></script>
+<script src="math.js?v=1"></script>
 <script>
 (function(){
 let KIDS=[]; /* names come from the Settings tab of the score sheet */
@@ -170,11 +183,120 @@ function levelWords(kid,lvl){const L=LEVELS[lvl-1];if(!L)return[];const got=new 
   const rest=fresh.concat(seen).filter(i=>!pick.includes(i)).slice(0,2-review.length);return pick.concat(review,rest)}
 const findLevelItem=w=>{for(const L of LEVELS)for(const it of L.items)if(it.w===w)return it;return null};
 
+/* ---------- math lessons: learn, worked examples, practice, mastery check, spaced review ---------- */
+const MATH=window.WW_MATH||{units:[]},skillById={};
+MATH.units.forEach(u=>u.skills.forEach(s=>{s.unit=u;skillById[s.id]=s}));
+const LVL=['New','Practicing','Proficient','Mastered'];
+const slug=k=>String(k).toLowerCase().replace(/[^a-z0-9]/g,'');
+const progId=kid=>'progress-'+slug(kid)+'-kid';
+function prog(kid){const d=data.lists.find(l=>l.type==='progress'&&l.kid===kid);const p=d?JSON.parse(JSON.stringify(d)):{};delete p.id;return Object.assign({type:'progress',kid,grade:0,unit:0,skills:{},facts:{},name:'Math progress',items:[],archived:true},p)}
+function saveProg(p){p.at=Date.now();return put('lists',progId(p.kid),p)}
+const gradeOf=p=>p.grade||3;
+function nextSkill(p){const us=MATH.units.filter(u=>u.grade===gradeOf(p));const from=us.filter(u=>u.n>=(p.unit||1)).concat(us.filter(u=>u.n<(p.unit||1)));for(const u of from)for(const s of u.skills)if(((p.skills[s.id]||{}).l||0)<2)return s;return null}
+const dueSkills=(p,not)=>Object.keys(p.skills).filter(id=>id!==not&&skillById[id]&&p.skills[id].l>=2&&(p.skills[id].due||0)<=Date.now()).sort((a,b)=>p.skills[a].due-p.skills[b].due);
+
+const NS='http://www.w3.org/2000/svg';
+const sv=(t,a,...k)=>{const e=document.createElementNS(NS,t);for(const[x,y]of Object.entries(a||{}))e.setAttribute(x,y);for(const c of k.flat(3)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e};
+const INK='stroke:currentColor;fill:none;stroke-width:2',ACC='fill:var(--accent)',TX='fill:currentColor;font:500 14px Lexend,Verdana,sans-serif';
+function viz(v){if(!v)return null;const box=(w,hh,...k)=>h('div',{class:'viz'},sv('svg',{viewBox:`0 0 ${w} ${hh}`,width:Math.min(w,620),role:'img','aria-label':'Picture for this problem'},k));
+  if(v.t==='vert'){const w=Math.max(String(v.a).length,String(v.b).length)+2,L=(s,n)=>String(s).padStart(n);return h('div',{class:'viz'},h('pre',{class:'vert',text:L(v.a,w)+'\n'+v.op+L(v.b,w-1)+'\n'+'─'.repeat(w)}))}
+  if(v.t==='pv'){const ds=String(v.n).split(''),names=['ones','tens','hundreds','thousands','ten-thousands','hundred-thousands'];return h('div',{class:'viz'},h('table',{class:'pv'},h('tr',{},ds.map((d,i)=>h('th',{text:names[ds.length-1-i]}))),h('tr',{},ds.map(d=>h('td',{text:d})))))}
+  if(v.t==='array'){const s=26,k=[];for(let r=0;r<v.r;r++)for(let c=0;c<v.c;c++)k.push(sv('circle',{cx:14+c*s,cy:14+r*s,r:9,style:ACC}));return box(v.c*s+4,v.r*s+4,k)}
+  if(v.t==='groups'){const per=Math.min(5,v.each),rows=Math.ceil(v.each/per),gw=per*18+14,gh=rows*18+14,cols=Math.min(v.n,5),k=[];for(let g=0;g<v.n;g++){const x=(g%cols)*(gw+10),y=Math.floor(g/cols)*(gh+10);k.push(sv('rect',{x:x+1,y:y+1,width:gw,height:gh,rx:10,style:INK}));for(let i=0;i<v.each;i++)k.push(sv('circle',{cx:x+16+(i%per)*18,cy:y+16+Math.floor(i/per)*18,r:6,style:ACC}))}return box(cols*(gw+10),Math.ceil(v.n/cols)*(gh+10),k)}
+  if(v.t==='rect'){if(v.grid){const s=26,k=[];for(let r=0;r<v.h;r++)for(let c=0;c<v.w;c++)k.push(sv('rect',{x:1+c*s,y:1+r*s,width:s,height:s,style:'stroke:currentColor;stroke-width:1.5;fill:color-mix(in srgb,var(--accent) 22%,transparent)'}));return box(v.w*s+2,v.h*s+2,k)}const sc=Math.min(220/v.w,130/v.h),w=Math.max(60,v.w*sc),hh=Math.max(40,v.h*sc);return box(w+70,hh+34,sv('rect',{x:40,y:2,width:w,height:hh,style:'stroke:currentColor;stroke-width:2;fill:color-mix(in srgb,var(--accent) 16%,transparent)'}),sv('text',{x:40+w/2,y:hh+22,'text-anchor':'middle',style:TX},v.w),sv('text',{x:30,y:hh/2+6,'text-anchor':'end',style:TX},v.h))}
+  if(v.t==='nline'){const W=560,n=(v.max-v.min)/v.step,x=val=>30+(val-v.min)/(v.max-v.min)*(W-60),k=[sv('line',{x1:20,y1:40,x2:W-20,y2:40,style:INK})];for(let i=0;i<=n;i++){const val=v.min+i*v.step,end=i===0||i===n,mid=i*2===n;k.push(sv('line',{x1:x(val),y1:end||mid?28:33,x2:x(val),y2:end||mid?52:47,style:INK}));if(end||mid)k.push(sv('text',{x:x(val),y:70,'text-anchor':'middle',style:TX},val))}k.push(sv('circle',{cx:x(v.mark),cy:40,r:8,style:'fill:var(--sun);stroke:currentColor;stroke-width:1.5'}),sv('text',{x:x(v.mark),y:20,'text-anchor':'middle',style:TX},v.mark));return box(W,78,k)}
+  if(v.t==='fbar'){const W=420,k=[];v.list.forEach(([n,d],i)=>{const y=4+i*44,pw=W/d;for(let j=0;j<d;j++)k.push(sv('rect',{x:2+j*pw,y,width:pw,height:32,style:'stroke:currentColor;stroke-width:1.5;fill:'+(j<n?'var(--accent)':'transparent')}))});return box(W+4,v.list.length*44,k)}
+  if(v.t==='fline'){const W=560,tot=v.d*v.max,x=i=>30+i/tot*(W-60),k=[sv('line',{x1:20,y1:36,x2:W-20,y2:36,style:INK})];for(let i=0;i<=tot;i++){const whole=i%v.d===0;k.push(sv('line',{x1:x(i),y1:whole?22:29,x2:x(i),y2:whole?50:43,style:INK}));if(whole)k.push(sv('text',{x:x(i),y:68,'text-anchor':'middle',style:TX},i/v.d))}k.push(sv('circle',{cx:x(v.n),cy:36,r:8,style:'fill:var(--sun);stroke:currentColor;stroke-width:1.5'}));return box(W,76,k)}
+  if(v.t==='bar'){const W=480,tot=v.parts.reduce((a,p)=>a+p.v,0),k=[];let x=2;v.parts.forEach((p,i)=>{const w=Math.max(46,p.v/tot*W);k.push(sv('rect',{x,y:2,width:w,height:40,style:'stroke:currentColor;stroke-width:1.5;fill:color-mix(in srgb,var(--accent) '+(i%2?14:26)+'%,transparent)'}),sv('text',{x:x+w/2,y:27,'text-anchor':'middle',style:TX},p.l));x+=w});return box(x+2,46,k)}
+  if(v.t==='angle'){const r=110,a=v.deg*Math.PI/180,cx=130,cy=130,ex=cx+r*Math.cos(a),ey=cy-r*Math.sin(a),ar=30;return box(260,150,sv('line',{x1:cx,y1:cy,x2:cx+r,y2:cy,style:INK}),sv('line',{x1:cx,y1:cy,x2:ex,y2:ey,style:INK}),sv('path',{d:`M ${cx+ar} ${cy} A ${ar} ${ar} 0 ${v.deg>180?1:0} 0 ${cx+ar*Math.cos(a)} ${cy-ar*Math.sin(a)}`,style:'stroke:var(--accent);fill:none;stroke-width:3'}),sv('circle',{cx,cy,r:4,style:'fill:currentColor'}))}
+  return null}
+
+function mathRight(p,val){const v=String(val).trim().toLowerCase().replace(/,/g,'');if(!v)return null;
+  if(p.type==='num'){const x=Number(v.replace(/[^0-9.\-]/g,''));return v.replace(/[^0-9.\-]/g,'')!==''&&!isNaN(x)&&Math.abs(x-Number(String(p.a).replace(/,/g,'')))<1e-9}
+  if(p.type==='frac'){const m=v.match(/^(\d+)\s*\/\s*(\d+)$/);if(!m)return false;const[n,d]=p.a.split('/').map(Number),a=+m[1],b=+m[2];return!!b&&(p.eq?a*d===b*n:(a===n&&b===d))}
+  if(p.type==='qr'){const m=v.match(/^(\d+)\s*r\D*(\d+)$/);if(!m)return false;const[q,r]=p.a.split(' R ').map(Number);return+m[1]===q&&+m[2]===r}
+  return v===String(p.a).toLowerCase().replace(/,/g,'')}
+const listenBtn=text=>h('button',{class:'btn ghost small',type:'button',text:'Listen',onclick:()=>say(text)});
+const STAGE={warm:'Warm-up review',guided:'Practice with help',solo:'On your own',check:'Mastery check'};
+
+function startMath(kid,sid,mode){const s=skillById[sid];if(!s)return;const p=prog(kid),steps=[];
+  dueSkills(p,sid).slice(0,3).forEach(id=>steps.push({k:'warm',sid:id}));
+  if(mode!=='practice'){steps.push({k:'learn'},{k:'worked'},{k:'worked2'});for(let i=0;i<3;i++)steps.push({k:'guided'})}
+  for(let i=0;i<4;i++)steps.push({k:'solo'});for(let i=0;i<5;i++)steps.push({k:'check'});
+  active={type:'math',kid,sid,steps,i:0,startedAt:Date.now(),right:0,total:0,check:0,missed:[],warm:{},saved:false};renderMath()}
+function mathNext(){if(!active||active.type!=='math')return;active.i++;renderMath()}
+function renderMath(){const a=active,st=a.steps[a.i];if(!st)return finishMath(false);const s=skillById[st.sid||a.sid];
+  const head=[h('div',{class:'count',text:'Step '+(a.i+1)+' of '+a.steps.length}),h('div',{class:'bar'},h('span',{style:'width:'+Math.round(100*a.i/a.steps.length)+'%'}))];
+  const stop=h('button',{class:'btn ghost small',type:'button',text:'Stop for now',onclick:()=>finishMath(true)});
+  if(st.k==='learn'){const text=s.learn.join(' ');return $app.replaceChildren(h('h1',{text:s.t}),h('section',{class:'card stage'},head,h('div',{class:'stagelabel',text:'Learn'}),h('div',{class:'lesson'},s.learn.map(t=>h('p',{text:t}))),viz(s.lv),h('div',{class:'row'},listenBtn(text),h('button',{class:'btn',type:'button',text:'Show me an example',onclick:mathNext})),stop))}
+  if(!st.p)st.p=s.gen();const p=st.p;
+  if(st.k==='worked'){let shown=st.shown||1;const list=h('ol',{class:'steps'}),draw=()=>{list.replaceChildren(...p.steps.slice(0,shown).map(t=>h('li',{text:t})));btn.textContent=shown<p.steps.length?'Next step':'Got it';st.shown=shown};const btn=h('button',{class:'btn',type:'button',onclick:()=>{if(shown<p.steps.length){shown++;draw();say(p.steps[shown-1])}else mathNext()}});$app.replaceChildren(h('h1',{text:s.t}),h('section',{class:'card stage'},head,h('div',{class:'stagelabel',text:'Worked example: watch how it is solved'}),h('p',{class:'qtext',text:p.q}),viz(p.viz),list,h('div',{class:'row'},listenBtn(p.q+' '+p.steps.join(' ')),btn),stop));return draw()}
+  const isW2=st.k==='worked2',label=isW2?'Your turn: the steps are started for you':STAGE[st.k]+(st.k==='check'?' · question '+(a.steps.slice(0,a.i+1).filter(x=>x.k==='check').length)+' of 5':st.k==='warm'?' · '+s.t:'');
+  const fb=h('div',{class:'fb','aria-live':'polite'});let locked=false;
+  const answer=val=>{if(locked)return;const ok=mathRight(p,val);if(ok===null)return;locked=true;
+    if(st.k==='warm')a.warm[st.sid]=ok;else if(!isW2){a.total++;if(ok)a.right++;else a.missed.push({w:p.q,typed:String(val).trim()});if(st.k==='check'&&ok)a.check++}
+    if(ok){fb.replaceChildren(h('p',{class:'ok',text:'Correct!'}));setTimeout(()=>{if(active===a&&a.steps[a.i]===st)mathNext()},850)}
+    else{fb.replaceChildren(h('p',{class:'no',text:'Not quite. The answer is '+p.a+'.'}),st.k==='check'?null:h('ol',{class:'steps'},p.steps.map(t=>h('li',{text:t}))),h('button',{class:'btn',type:'button',text:'Next',onclick:mathNext}));const nb=fb.querySelector('button');if(nb)nb.focus()}};
+  let control;
+  if(p.type==='choice')control=h('div',{class:'choices'+(p.choices.length<=3&&p.choices.every(c=>c.length<3)?' sym':'')},p.choices.map(c=>h('button',{class:'btn ghost',type:'button',text:c,onclick:()=>answer(c)})));
+  else{const inp=h('input',{id:'math-input',class:'spell',type:'text',autocomplete:'off',spellcheck:false,inputMode:p.type==='num'?'decimal':'text',placeholder:p.type==='frac'?'like 3/4':p.type==='qr'?'like 7 R 5':'','aria-label':'Your answer'});control=h('form',{class:'stack answer',onsubmit:e=>{e.preventDefault();answer(inp.value)}},inp,h('button',{class:'btn',type:'submit',text:'Check'}));setTimeout(()=>inp.focus(),0)}
+  $app.replaceChildren(h('h1',{text:s.t}),h('section',{class:'card stage'},head,h('div',{class:'stagelabel',text:label}),h('p',{class:'qtext',text:p.q}),viz(p.viz),isW2?h('ol',{class:'steps'},p.steps.slice(0,-1).map(t=>h('li',{text:t}))):null,control,fb,h('div',{class:'row'},listenBtn(p.q),st.k==='guided'?h('button',{class:'btn ghost small',type:'button',text:'Hint',onclick:()=>{if(!locked)fb.replaceChildren(h('p',{class:'soft',text:p.hint}))}}):null,stop)))}
+function finishMath(partial){const a=active,s=skillById[a.sid],p=prog(a.kid),now=Date.now(),DAYMS=864e5;
+  if(!a.saved){a.saved=true;
+    for(const id of Object.keys(a.warm)){const k=p.skills[id];if(!k)continue;if(a.warm[id]){k.ok=(k.ok||0)+1;k.due=now+(k.ok>=2?21:7)*DAYMS;if(k.ok>=2)k.l=3}else{k.l=Math.max(1,k.l-1);k.ok=0;k.due=now+DAYMS}}
+    const k=p.skills[a.sid]||{l:0,ok:0,due:0},passed=!partial&&a.check>=4;a.passed=passed;a.was=k.l;
+    if(passed){if(k.l<2){k.l=2;k.ok=0;k.due=now+2*DAYMS}}else if(a.total>0&&k.l<1)k.l=1;
+    k.last=now;p.skills[a.sid]=k;a.now=k.l;
+    if(a.total>0||Object.keys(a.warm).length){saveProg(p);put('sessions',uid(),{kid:a.kid,kind:'math',listId:a.sid,listName:'Math: '+s.t,at:now,day:dayKey(now),secs:Math.round((now-a.startedAt)/1000),total:a.total,firstTry:a.right,right:[],missed:a.missed.slice(0,12),check:partial?null:a.check,passed,partial:!!partial})}}
+  if(partial&&!a.total){active=null;return render()}
+  const nx=nextSkill(prog(a.kid));
+  $app.replaceChildren(h('h1',{text:partial?'Stopped early':a.passed?'Skill passed!':'Good work'}),h('section',{class:'card stack'},
+    h('h2',{text:partial?a.right+' of '+a.total+' right so far':'Mastery check: '+a.check+' of 5'}),
+    partial?null:h('p',{class:a.passed?'ok':'soft',text:a.passed?(a.was>=2?s.t+' is still '+LVL[a.now]+'.':s.t+' is now Proficient. It will come back for review in a couple of days.'):'You need 4 of 5 to pass. Try this skill again after a break. The lesson will be here.'}),
+    h('p',{class:'soft small',text:a.right+' of '+a.total+' right in practice and the check.'}),
+    h('div',{class:'row'},!partial&&a.passed&&nx?h('button',{class:'btn',type:'button',text:'Next lesson: '+nx.t,onclick:()=>startMath(a.kid,nx.id)}):null,!partial&&!a.passed?h('button',{class:'btn',type:'button',text:'Practice again',onclick:()=>startMath(a.kid,a.sid,'practice')}):null,h('button',{class:'btn ghost',type:'button',text:'Back to my page',onclick:()=>{active=null;render()}}))))}
+function mathCard(kid){const p=prog(kid),g=gradeOf(p),us=MATH.units.filter(u=>u.grade===g);if(!us.length)return null;const lv=id=>(p.skills[id]||{}).l||0,nx=nextSkill(p),due=dueSkills(p).length,cur=nx?nx.unit.n:(p.unit||1);
+  return h('section',{class:'card'},h('h2',{text:'Math'}),
+    nx?h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:(lv(nx.id)?'Keep going: ':'Next lesson: ')+nx.t}),h('span',{class:'soft small',text:'Unit '+nx.unit.n+': '+nx.unit.title+(due?' · '+due+' review '+(due>1?'questions':'question')+' first':'')})),h('button',{class:'btn',type:'button',text:'Start',onclick:()=>startMath(kid,nx.id,lv(nx.id)?'practice':'')})):h('p',{class:'ok',text:'Every skill in this grade is Proficient or better.'}),
+    h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:'Math facts'}),h('span',{class:'soft small',text:factsLine(p)})),h('button',{class:'btn ghost',type:'button',text:'Practice facts',onclick:()=>startFacts(kid)})),
+    us.map(u=>{const d=h('details',{class:'unit'},h('summary',{},'Unit '+u.n+': '+u.title+' ',h('span',{class:'soft small',text:u.skills.filter(s=>lv(s.id)>=2).length+' of '+u.skills.length+' passed'})),u.skills.map(s=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:s.t}),h('span',{class:'lvl l'+lv(s.id),text:LVL[lv(s.id)]})),h('div',{class:'row'},h('button',{class:'btn ghost small',type:'button',text:'Lesson',onclick:()=>startMath(kid,s.id)}),lv(s.id)?h('button',{class:'btn ghost small',type:'button',text:'Practice',onclick:()=>startMath(kid,s.id,'practice')}):null))));d.open=u.n===cur;return d}))}
+
+/* ---------- math facts ---------- */
+const TABLES=[2,5,10,1,0,3,4,6,9,7,8,11,12];
+const tableFacts=t=>{const o=[];for(let b=0;b<=10;b++){o.push([t,b]);if(b!==t)o.push([b,t])}return o};
+const fScore=(p,a,b)=>p.facts[a+'x'+b]||0;
+const curTable=p=>TABLES.find(t=>tableFacts(t).some(([a,b])=>fScore(p,a,b)<2));
+function factsLine(p){const c=curTable(p),done=TABLES.filter(t=>tableFacts(t).every(([a,b])=>fScore(p,a,b)>=2)).sort((x,y)=>x-y);return(c==null?'All tables learned. Mixed review.':'Working on the ×'+c+' table.')+(done.length?' Learned: ×'+done.join(', ×'):'')}
+function startFacts(kid){const p=prog(kid),c=curTable(p),learned=TABLES.slice(0,c==null?TABLES.length:TABLES.indexOf(c));let q=[];
+  if(c!=null){const f=tableFacts(c),weak=shuffle(f.filter(([a,b])=>fScore(p,a,b)<2)),rest=shuffle(f.filter(([a,b])=>fScore(p,a,b)>=2));q=weak.concat(rest).slice(0,learned.length?14:20)}
+  const rev=shuffle(learned.flatMap(tableFacts));q=shuffle(q.concat(rev.slice(0,20-q.length)));
+  active={type:'facts',kid,table:c,q:q.map(([a,b])=>({a,b,first:true})),i:0,res:{},startedAt:Date.now(),saved:false};renderFacts()}
+function renderFacts(){const a=active,it=a.q[a.i];if(!it)return finishFacts();const t0=Date.now(),done=Object.keys(a.res).length,total=new Set(a.q.map(x=>x.a+'x'+x.b)).size;let locked=false;
+  const fb=h('div',{class:'fb','aria-live':'polite'}),inp=h('input',{id:'fact-input',class:'spell',type:'text',inputMode:'numeric',autocomplete:'off','aria-label':'Answer'});
+  const go2=()=>{if(active===a){a.i++;renderFacts()}};
+  $app.replaceChildren(h('h1',{text:'Math facts'}),h('form',{class:'card stage',onsubmit:e=>{e.preventDefault();if(locked)return;const v=inp.value.trim();if(v==='')return;locked=true;const ok=Number(v)===it.a*it.b,ms=Date.now()-t0,key=it.a+'x'+it.b;if(it.first)a.res[key]={ok,ms};
+      if(ok){fb.replaceChildren(h('p',{class:'ok',text:'Yes!'}));setTimeout(go2,350)}else{if(it.first)a.q.push({a:it.a,b:it.b,first:false});fb.replaceChildren(h('p',{class:'no',text:it.a+' × '+it.b+' = '+it.a*it.b}));setTimeout(go2,1800)}}},
+    h('div',{class:'count',text:'Fact '+Math.min(done+1,total)+' of '+total}),h('div',{class:'bar'},h('span',{style:'width:'+Math.round(100*done/total)+'%'})),
+    h('p',{class:'fact',text:it.a+' × '+it.b+' ='}),inp,h('button',{class:'btn',type:'submit',text:'Check'}),fb,
+    h('button',{class:'btn ghost small',type:'button',text:'Stop for now',onclick:()=>finishFacts()})));inp.focus()}
+function finishFacts(){const a=active,keys=Object.keys(a.res);if(!keys.length){active=null;return render()}const p=prog(a.kid),now=Date.now();let right=0,fast=0;const missed=[];
+  if(!a.saved){a.saved=true;for(const k of keys){const r=a.res[k],s=p.facts[k]||0;if(r.ok){right++;if(r.ms<4000){fast++;p.facts[k]=Math.min(3,s+1)}else p.facts[k]=Math.max(s,1)}else{p.facts[k]=0;missed.push({w:k.replace('x',' × '),typed:''})}}
+    a.sum={right,fast,total:keys.length};saveProg(p);put('sessions',uid(),{kid:a.kid,kind:'facts',listId:'facts',listName:'Math facts'+(a.table!=null?': ×'+a.table:''),at:now,day:dayKey(now),secs:Math.round((now-a.startedAt)/1000),total:keys.length,firstTry:right,fast,right:[],missed})}
+  const s=a.sum;$app.replaceChildren(h('h1',{text:'Facts done'}),h('section',{class:'card stack'},h('h2',{text:s.right+' of '+s.total+' correct'}),h('p',{text:s.fast+' were fast (under 4 seconds).'}),h('p',{class:'soft',text:factsLine(prog(a.kid))}),h('div',{class:'row'},h('button',{class:'btn',type:'button',text:'Go again',onclick:()=>startFacts(a.kid)}),h('button',{class:'btn ghost',type:'button',text:'Back to my page',onclick:()=>{active=null;render()}}))))}
+function mathParent(k){const p=prog(k),g=gradeOf(p),us=MATH.units.filter(u=>u.grade===g),all=us.flatMap(u=>u.skills),lv=id=>(p.skills[id]||{}).l||0;
+  const gsel=h('select',{id:'grade-'+slug(k),'aria-label':'Math grade for '+k},[3,4].map(x=>h('option',{value:String(x),text:'Grade '+x})));gsel.value=String(g);
+  const usel=h('select',{id:'unit-'+slug(k),'aria-label':'Class unit for '+k},us.map(u=>h('option',{value:String(u.n),text:'Unit '+u.n+': '+u.title})));usel.value=String(p.unit||1);
+  const save=async()=>{const q=prog(k);q.grade=Number(gsel.value);q.unit=gsel.value===String(g)?Number(usel.value):1;await saveProg(q);render()};gsel.addEventListener('change',save);usel.addEventListener('change',save);
+  const touched=all.filter(s=>lv(s.id)>0);
+  return[h('label',{class:'row small'},'Math grade',gsel),h('label',{class:'row small'},'Unit the class is on',usel),
+    h('p',{class:'small',text:'Math: '+all.filter(s=>lv(s.id)>=2).length+' of '+all.length+' skills passed, '+all.filter(s=>lv(s.id)===3).length+' mastered. '+factsLine(p)}),
+    touched.length?h('div',{class:'chips'},touched.map(s=>h('span',{class:'lvl l'+lv(s.id),text:s.t+': '+LVL[lv(s.id)]}))):null]}
+
 /* ---------- views ---------- */
 let active=null,drafts={},editing=null,view='home';
 function go(v){view=v;active=null;try{speechSynthesis.cancel()}catch(e){}render();scrollTo(0,0)}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
-function render(){if(active)return active.type==='spell'?renderSpell():renderRead();const kid=KIDS.find(k=>k.toLowerCase()===view);if(kid)return renderKid(kid);if(view==='parent')return renderParent();renderHome()}
+function render(){if(active)return active.type==='spell'?renderSpell():active.type==='math'?renderMath():active.type==='facts'?renderFacts():renderRead();const kid=KIDS.find(k=>k.toLowerCase()===view);if(kid)return renderKid(kid);if(view==='parent')return renderParent();renderHome()}
 
 function renderHome(){$app.replaceChildren(h('section',{class:'stack'},h('h1',{text:'Who is practicing?'}),KIDS.length?null:dbState==='wait'?h('p',{class:'soft',text:'Loading…'}):h('div',{class:'stack'},h('p',{class:'note',text:!hosted&&!API?'This page has not picked up its connection to the score sheet yet. Press Ctrl+F5 to reload it.':lastErr?'Could not reach the score sheet ('+lastErr+').':'No names yet. Add them in the Settings tab of the score sheet.'}),h('div',{class:'row'},h('button',{class:'btn',type:'button',text:'Try again',onclick:()=>{dbState='wait';render();connect()}}))),h('div',{class:'who'},KIDS.map(k=>{const w=weekStats(k);return h('button',{class:'kidbtn',type:'button',onclick:()=>go(k.toLowerCase())},h('span',{class:'kn',text:k}),h('span',{class:'ks',text:w.days?'Practiced '+w.days+' day'+(w.days>1?'s':'')+' this week':'Spelling and reading'}))}))))}
 
@@ -186,7 +308,7 @@ function renderKid(kid){const lv=levelOf(kid),L=LEVELS[lv.level-1];
     lists.length?lists.map(l=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:l.name}),h('span',{class:'soft small',text:(l.items||[]).length+' words · '+last(l.id)})),h('button',{class:'btn',type:'button',text:'Start',onclick:()=>startSpell(kid,l.id,l.name,l.items,l.paper)}))):h('p',{class:'soft',text:'No word lists yet. A parent can add one on the Parent page.'}),
     tw.length?h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:'Tricky words'}),h('span',{class:'soft small',text:tw.length+' words you missed lately'})),h('button',{class:'btn ghost',type:'button',text:'Practice these',onclick:()=>startSpell(kid,'tricky','Tricky words',tw.map(findItem),false)})):null);
   const read=h('section',{class:'card'},h('h2',{text:'Reading'}),ps.length?ps.map(p=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:p.title}),h('span',{class:'soft small',text:p.text.trim().split(/\s+/).length+' words'+((p.qs||[]).length?' · '+p.qs.length+' questions':'')})),h('button',{class:'btn',type:'button',text:'Read',onclick:()=>startRead(kid,p)}))):h('p',{class:'soft',text:'No reading passages yet. A parent can add one on the Parent page.'}));
-  $app.replaceChildren(h('h1',{text:kid+'’s practice'}),levelCard,spell,read)}
+  $app.replaceChildren(h('h1',{text:kid+'’s practice'}),mathCard(kid),levelCard,spell,read)}
 
 /* ---------- spelling ---------- */
 const SPEAKER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
@@ -248,7 +370,7 @@ const kidSelect=()=>h('select',{},KIDS.concat('Both').map(k=>h('option',{value:k
 function confirmBtn(label,fn){let armed=false;const b=h('button',{class:'btn ghost small',type:'button',text:label,onclick:()=>{if(armed)return fn();armed=true;b.textContent='Really delete?';b.classList.add('warn');b.classList.remove('ghost');setTimeout(()=>{if(b.isConnected){armed=false;b.textContent=label;b.classList.remove('warn');b.classList.add('ghost')}},4000)}});return b}
 function renderParent(){
   const week=h('section',{class:'stack'},h('h2',{text:'Last 7 days'}),KIDS.map(k=>{const w=weekStats(k);const lv=levelOf(k).level,sel=h('select',{id:'level-'+k.toLowerCase().replace(/[^a-z0-9]/g,''),'aria-label':'Spelling level for '+k},LEVELS.map((L,i)=>h('option',{value:String(i+1),text:'Level '+(i+1)+': '+L.title})));sel.value=String(lv);sel.style.maxWidth='340px';sel.addEventListener('change',async()=>{await put('lists',placeId(k),{type:'placement',kid:k,level:Number(sel.value),at:Date.now(),auto:false,name:'Level placement',items:[],archived:true});render()});
-    return h('div',{class:'card stack'},h('h3',{text:k}),LEVELS.length?h('label',{class:'row small'},'Spelling level',sel):null,
+    return h('div',{class:'card stack'},h('h3',{text:k}),LEVELS.length?h('label',{class:'row small'},'Spelling level',sel):null,mathParent(k),
     w.sessions?[h('div',{class:'kpis'},h('div',{class:'kpi'},h('b',{text:w.days+'/7'}),h('span',{text:'days practiced'})),h('div',{class:'kpi'},h('b',{text:w.mins}),h('span',{text:'minutes'})),h('div',{class:'kpi'},h('b',{text:w.pct==null?'–':w.pct+'%'}),h('span',{text:'spelled right first try'})),h('div',{class:'kpi'},h('b',{text:w.total}),h('span',{text:'words attempted'})),h('div',{class:'kpi'},h('b',{text:w.reads}),h('span',{text:'passages read'+(w.qTotal?' · '+w.qRight+'/'+w.qTotal+' questions':'')}))),
       w.missed.length?[h('p',{class:'soft small',text:'Missed most often'}),h('div',{class:'chips'},w.missed.map(([word,n])=>h('span',{class:'chip',text:word+(n>1?' ×'+n:'')})))]:h('p',{class:'soft small',text:'No missed words this week.'})]
     :h('p',{class:'soft',text:'No practice in the last 7 days.'}))}));
