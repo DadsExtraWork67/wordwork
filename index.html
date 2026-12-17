@@ -113,7 +113,7 @@ th{color:var(--soft);font-weight:500;border-top:0}
 </style>
 <p id="sync" class="sync">Connecting…</p>
 
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script>
 (function(){
 let KIDS=[]; /* names come from the Settings tab of the score sheet */
@@ -128,7 +128,7 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 
 /* ---------- data: saved to the family Google Sheet, with a copy on this laptop ---------- */
-let dbState='wait';
+let dbState='wait',lastErr='';
 const data=Object.assign({lists:[],sessions:[],passages:[]},LS.get('cache',{}));
 let pending=LS.get('pending',[]);
 KIDS=LS.get('kids',[]);
@@ -160,7 +160,7 @@ function go(v){view=v;active=null;try{speechSynthesis.cancel()}catch(e){}render(
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 function render(){if(active)return active.type==='spell'?renderSpell():renderRead();const kid=KIDS.find(k=>k.toLowerCase()===view);if(kid)return renderKid(kid);if(view==='parent')return renderParent();renderHome()}
 
-function renderHome(){$app.replaceChildren(h('section',{class:'stack'},h('h1',{text:'Who is practicing?'}),KIDS.length?null:h('p',{class:'soft',text:dbState==='wait'?'Loading…':'No names yet. Add them in the Settings tab of the score sheet.'}),h('div',{class:'who'},KIDS.map(k=>{const w=weekStats(k);return h('button',{class:'kidbtn',type:'button',onclick:()=>go(k.toLowerCase())},h('span',{class:'kn',text:k}),h('span',{class:'ks',text:w.days?'Practiced '+w.days+' day'+(w.days>1?'s':'')+' this week':'Spelling and reading'}))}))))}
+function renderHome(){$app.replaceChildren(h('section',{class:'stack'},h('h1',{text:'Who is practicing?'}),KIDS.length?null:dbState==='wait'?h('p',{class:'soft',text:'Loading…'}):h('div',{class:'stack'},h('p',{class:'note',text:!hosted&&!API?'This page has not picked up its connection to the score sheet yet. Press Ctrl+F5 to reload it.':lastErr?'Could not reach the score sheet ('+lastErr+').':'No names yet. Add them in the Settings tab of the score sheet.'}),h('div',{class:'row'},h('button',{class:'btn',type:'button',text:'Try again',onclick:()=>{dbState='wait';render();connect()}}))),h('div',{class:'who'},KIDS.map(k=>{const w=weekStats(k);return h('button',{class:'kidbtn',type:'button',onclick:()=>go(k.toLowerCase())},h('span',{class:'kn',text:k}),h('span',{class:'ks',text:w.days?'Practiced '+w.days+' day'+(w.days>1?'s':'')+' this week':'Spelling and reading'}))}))))}
 
 function renderKid(kid){const lists=data.lists.filter(l=>!l.archived&&(l.kid===kid||l.kid==='Both')),tw=tricky(kid),ps=data.passages.filter(p=>p.kid===kid||p.kid==='Both');
   const last=id=>{const s=data.sessions.find(s=>s.kid===kid&&s.listId===id&&!s.partial);return s?'Last time: '+s.firstTry+' of '+s.total+' on the first try':'Not tried yet'};
@@ -243,7 +243,8 @@ function renderParent(){
 
 /* ---------- boot ---------- */
 sortSessions();render();syncLine();
-(async()=>{try{await flush();await loadAll();dbState='on'}catch(e){dbState='off'}syncLine();const el=document.activeElement;if(!active&&!(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName)))render()})();
+async function connect(){try{await flush();await loadAll();dbState='on';lastErr=''}catch(e){dbState='off';lastErr=String(e&&e.message||e)}syncLine();const el=document.activeElement;if(!active&&!(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName)))render()}
+connect();
 })();
 </script>
 </body>
