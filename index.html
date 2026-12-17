@@ -274,18 +274,18 @@ const curTable=p=>TABLES.find(t=>tableFacts(t).some(([a,b])=>fScore(p,a,b)<2));
 function factsLine(p){const c=curTable(p),done=TABLES.filter(t=>tableFacts(t).every(([a,b])=>fScore(p,a,b)>=2)).sort((x,y)=>x-y);return(c==null?'All tables learned. Mixed review.':'Working on the ×'+c+' table.')+(done.length?' Learned: ×'+done.join(', ×'):'')}
 function startFacts(kid){const p=prog(kid),c=curTable(p),learned=TABLES.slice(0,c==null?TABLES.length:TABLES.indexOf(c));let q=[];
   if(c!=null){const f=tableFacts(c),weak=shuffle(f.filter(([a,b])=>fScore(p,a,b)<2)),rest=shuffle(f.filter(([a,b])=>fScore(p,a,b)>=2));q=weak.concat(rest).slice(0,learned.length?14:20)}
-  const rev=shuffle(learned.flatMap(tableFacts));q=shuffle(q.concat(rev.slice(0,20-q.length)));
-  active={type:'facts',kid,table:c,q:q.map(([a,b])=>({a,b,first:true})),i:0,res:{},startedAt:Date.now(),saved:false};renderFacts()}
-function renderFacts(){const a=active,it=a.q[a.i];if(!it)return finishFacts();const t0=Date.now(),done=Object.keys(a.res).length,total=new Set(a.q.map(x=>x.a+'x'+x.b)).size;let locked=false;
+  const rev=shuffle(learned.flatMap(tableFacts)).slice(0,20-q.length).map(([x,y])=>[x,y,x>0&&Math.random()<0.5]);q=shuffle(q.concat(rev));
+  active={type:'facts',kid,table:c,q:q.map(([a,b,d])=>({a,b,div:!!d,first:true})),i:0,res:{},startedAt:Date.now(),saved:false};renderFacts()}
+function renderFacts(){const a=active,it=a.q[a.i];if(!it)return finishFacts();const t0=Date.now(),done=Object.keys(a.res).length,fk=x=>x.div?(x.a*x.b)+'d'+x.a:x.a+'x'+x.b,total=new Set(a.q.map(fk)).size,want=it.div?it.b:it.a*it.b,shown=it.div?(it.a*it.b)+' ÷ '+it.a:it.a+' × '+it.b;let locked=false;
   const fb=h('div',{class:'fb','aria-live':'polite'}),inp=h('input',{id:'fact-input',class:'spell',type:'text',inputMode:'numeric',autocomplete:'off','aria-label':'Answer'});
   const go2=()=>{if(active===a){a.i++;renderFacts()}};
-  $app.replaceChildren(h('h1',{text:'Math facts'}),h('form',{class:'card stage',onsubmit:e=>{e.preventDefault();if(locked)return;const v=inp.value.trim();if(v==='')return;locked=true;const ok=Number(v)===it.a*it.b,ms=Date.now()-t0,key=it.a+'x'+it.b;if(it.first)a.res[key]={ok,ms};
-      if(ok){fb.replaceChildren(h('p',{class:'ok',text:'Yes!'}));setTimeout(go2,350)}else{if(it.first)a.q.push({a:it.a,b:it.b,first:false});fb.replaceChildren(h('p',{class:'no',text:it.a+' × '+it.b+' = '+it.a*it.b}));setTimeout(go2,1800)}}},
+  $app.replaceChildren(h('h1',{text:'Math facts'}),h('form',{class:'card stage',onsubmit:e=>{e.preventDefault();if(locked)return;const v=inp.value.trim();if(v==='')return;locked=true;const ok=Number(v)===want,ms=Date.now()-t0,key=fk(it);if(it.first)a.res[key]={ok,ms};
+      if(ok){fb.replaceChildren(h('p',{class:'ok',text:'Yes!'}));setTimeout(go2,350)}else{if(it.first)a.q.push({a:it.a,b:it.b,div:it.div,first:false});fb.replaceChildren(h('p',{class:'no',text:shown+' = '+want}));setTimeout(go2,1800)}}},
     h('div',{class:'count',text:'Fact '+Math.min(done+1,total)+' of '+total}),h('div',{class:'bar'},h('span',{style:'width:'+Math.round(100*done/total)+'%'})),
-    h('p',{class:'fact',text:it.a+' × '+it.b+' ='}),inp,h('button',{class:'btn',type:'submit',text:'Check'}),fb,
+    h('p',{class:'fact',text:shown+' ='}),inp,h('button',{class:'btn',type:'submit',text:'Check'}),fb,
     h('button',{class:'btn ghost small',type:'button',text:'Stop for now',onclick:()=>finishFacts()})));inp.focus()}
 function finishFacts(){const a=active,keys=Object.keys(a.res);if(!keys.length){active=null;return render()}const p=prog(a.kid),now=Date.now();let right=0,fast=0;const missed=[];
-  if(!a.saved){a.saved=true;for(const k of keys){const r=a.res[k],s=p.facts[k]||0;if(r.ok){right++;if(r.ms<4000){fast++;p.facts[k]=Math.min(3,s+1)}else p.facts[k]=Math.max(s,1)}else{p.facts[k]=0;missed.push({w:k.replace('x',' × '),typed:''})}}
+  if(!a.saved){a.saved=true;for(const k of keys){const r=a.res[k],s=p.facts[k]||0;if(r.ok){right++;if(r.ms<4000){fast++;p.facts[k]=Math.min(3,s+1)}else p.facts[k]=Math.max(s,1)}else{p.facts[k]=0;missed.push({w:k.replace('x',' × ').replace('d',' ÷ '),typed:''})}}
     a.sum={right,fast,total:keys.length};saveProg(p);put('sessions',uid(),{kid:a.kid,kind:'facts',listId:'facts',listName:'Math facts'+(a.table!=null?': ×'+a.table:''),at:now,day:dayKey(now),secs:Math.round((now-a.startedAt)/1000),total:keys.length,firstTry:right,fast,right:[],missed})}
   const s=a.sum;$app.replaceChildren(h('h1',{text:'Facts done'}),h('section',{class:'card stack'},h('h2',{text:s.right+' of '+s.total+' correct'}),h('p',{text:s.fast+' were fast (under 4 seconds).'}),h('p',{class:'soft',text:factsLine(prog(a.kid))}),h('div',{class:'row'},h('button',{class:'btn',type:'button',text:'Go again',onclick:()=>startFacts(a.kid)}),h('button',{class:'btn ghost',type:'button',text:'Back to my page',onclick:()=>{active=null;render()}}))))}
 function mathParent(k){const p=prog(k),g=gradeOf(p),us=MATH.units.filter(u=>(u.subj||'math')==='math'&&u.grade===g),all=us.flatMap(u=>u.skills),lv=id=>(p.skills[id]||{}).l||0,lang=MATH.units.filter(u=>u.subj==='lang').flatMap(u=>u.skills);
