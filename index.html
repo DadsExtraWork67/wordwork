@@ -131,6 +131,7 @@ details.unit{border-top:1px solid var(--line);padding:10px 0}details.unit summar
 <script src="math.js?v=2"></script>
 <script src="lang.js?v=1"></script>
 <script src="reading.js?v=1"></script>
+<script src="test.js?v=1"></script>
 <script>
 (function(){
 let KIDS=[]; /* names come from the Settings tab of the score sheet */
@@ -228,13 +229,13 @@ function startMath(kid,sid,mode){const s=skillById[sid];if(!s)return;const p=pro
   for(let i=0;i<4;i++)steps.push({k:'solo'});for(let i=0;i<5;i++)steps.push({k:'check'});
   active={type:'math',kid,sid,steps,i:0,startedAt:Date.now(),right:0,total:0,check:0,missed:[],warm:{},saved:false};renderMath()}
 function mathNext(){if(!active||active.type!=='math')return;active.i++;renderMath()}
-function renderMath(){const a=active,st=a.steps[a.i];if(!st)return finishMath(false);const s=skillById[st.sid||a.sid];
+function renderMath(){const a=active,st=a.steps[a.i];if(!st)return finishMath(false);const s=skillById[st.sid||a.sid]||{t:a.title||'Quiz',learn:[]};
   const head=[h('div',{class:'count',text:'Step '+(a.i+1)+' of '+a.steps.length}),h('div',{class:'bar'},h('span',{style:'width:'+Math.round(100*a.i/a.steps.length)+'%'}))];
   const stop=h('button',{class:'btn ghost small',type:'button',text:'Stop for now',onclick:()=>finishMath(true)});
   if(st.k==='learn'){const text=s.learn.join(' ');return $app.replaceChildren(h('h1',{text:s.t}),h('section',{class:'card stage'},head,h('div',{class:'stagelabel',text:'Learn'}),h('div',{class:'lesson'},s.learn.map(t=>h('p',{text:t}))),viz(s.lv),h('div',{class:'row'},listenBtn(text),h('button',{class:'btn',type:'button',text:'Show me an example',onclick:mathNext})),stop))}
-  if(!st.p){a.used=a.used||{};let t=0;do{st.p=s.gen();t++}while(a.used[st.p.q]&&t<8);a.used[st.p.q]=1}const p=st.p;
+  if(!st.p&&s.gen){a.used=a.used||{};let t=0;do{st.p=s.gen();t++}while(a.used[st.p.q]&&t<8);a.used[st.p.q]=1}const p=st.p;
   if(st.k==='worked'){let shown=st.shown||1;const list=h('ol',{class:'steps'}),draw=()=>{list.replaceChildren(...p.steps.slice(0,shown).map(t=>h('li',{text:t})));btn.textContent=shown<p.steps.length?'Next step':'Got it';st.shown=shown};const btn=h('button',{class:'btn',type:'button',onclick:()=>{if(shown<p.steps.length){shown++;draw();say(p.steps[shown-1])}else mathNext()}});$app.replaceChildren(h('h1',{text:s.t}),h('section',{class:'card stage'},head,h('div',{class:'stagelabel',text:'Worked example: watch how it is solved'}),h('p',{class:'qtext',text:p.q}),viz(p.viz),list,h('div',{class:'row'},listenBtn(p.q+' '+p.steps.join(' ')),btn),stop));return draw()}
-  const isW2=st.k==='worked2',label=isW2?'Your turn: the steps are started for you':STAGE[st.k]+(st.k==='check'?' · question '+(a.steps.slice(0,a.i+1).filter(x=>x.k==='check').length)+' of 5':st.k==='warm'?' · '+s.t:st.k==='quiz'?' · question '+(a.i+1)+' of '+a.steps.length+' · no hints':'');
+  const isW2=st.k==='worked2',label=isW2?'Your turn: the steps are started for you':STAGE[st.k]+(st.k==='check'?' · question '+(a.steps.slice(0,a.i+1).filter(x=>x.k==='check').length)+' of 5':st.k==='warm'?' · '+s.t:st.k==='quiz'?' · question '+(a.i+1)+' of '+a.steps.length+(a.pace?' · '+mmss((Date.now()-a.startedAt)/1000)+' so far':' · no hints'):'');
   const fb=h('div',{class:'fb','aria-live':'polite'});let locked=false;
   const answer=val=>{if(locked)return;const ok=mathRight(p,val);if(ok===null)return;locked=true;
     if(st.k==='warm')a.warm[st.sid]=ok;else if(!isW2){a.total++;if(ok)a.right++;else{a.missed.push({w:p.q,typed:String(val).trim()});if(st.k==='quiz')a.qmiss.push(st.sid)}if(st.k==='check'&&ok)a.check++}
@@ -300,10 +301,10 @@ function mathParent(k){const p=prog(k),g=gradeOf(p),us=MATH.units.filter(u=>(u.s
 function startQuiz(kid){const p=prog(kid),g=gradeOf(p),nx=nextSkill(p),curN=nx?nx.unit.n:99;const upto=MATH.units.filter(u=>(u.subj||'math')==='math'&&u.grade===g&&u.n<=Math.max(curN,p.unit||1)).flatMap(u=>u.skills);const seen=upto.filter(s=>((p.skills[s.id]||{}).l||0)>=1);let pool=shuffle(seen.length>=5?seen:upto);if(!pool.length)return;const steps=[];for(let i=0;i<10;i++)steps.push({k:'quiz',sid:pool[i%pool.length].id});
   active={type:'math',quiz:true,kid,sid:steps[0].sid,steps,i:0,startedAt:Date.now(),right:0,total:0,check:0,missed:[],qmiss:[],warm:{},saved:false};renderMath()}
 function finishQuiz(partial){const a=active,now=Date.now();if(!a.total){active=null;return render()}
-  if(!a.saved){a.saved=true;put('sessions',uid(),{kid:a.kid,kind:'quiz',listId:'quiz',listName:'Mixed math quiz',at:now,day:dayKey(now),secs:Math.round((now-a.startedAt)/1000),total:a.total,firstTry:a.right,right:[],missed:a.missed.slice(0,12),partial:!!partial})}
+  if(!a.saved){a.saved=true;put('sessions',uid(),{kid:a.kid,kind:'quiz',listId:'quiz',listName:a.title||'Mixed math quiz',at:now,day:dayKey(now),secs:Math.round((now-a.startedAt)/1000),total:a.total,firstTry:a.right,right:[],missed:a.missed.slice(0,12),partial:!!partial})}
   const miss=[...new Set(a.qmiss)].map(id=>skillById[id]).filter(Boolean);
-  $app.replaceChildren(h('h1',{text:'Quiz finished'}),h('section',{class:'card stack'},h('h2',{text:a.right+' of '+a.total+' correct'}),h('p',{class:'soft',text:'Time: '+mmss((now-a.startedAt)/1000)+'. On a real test, check each answer before you move on.'}),
-    miss.length?[h('p',{text:'Skills to practice:'}),miss.map(s=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:s.t})),h('button',{class:'btn ghost small',type:'button',text:'Practice',onclick:()=>startMath(a.kid,s.id,'practice')})))]:h('p',{class:'ok',text:'No misses. Nice work.'}),
+  $app.replaceChildren(h('h1',{text:'Quiz finished'}),h('section',{class:'card stack'},h('h2',{text:a.right+' of '+a.total+' correct'}),h('p',{class:'soft',text:'Time: '+mmss((now-a.startedAt)/1000)+(a.pace?'. That is about '+Math.max(1,Math.round((now-a.startedAt)/1000/a.total))+' seconds for each question. A real entrance test allows about '+a.pace+' seconds.':'. On a real test, check each answer before you move on.')}),a.pace&&a.missed.length?[h('p',{text:'Questions to look at again:'}),h('ol',{class:'steps'},a.missed.slice(0,8).map(m=>h('li',{text:m.w.split('\n').pop()+'  (you chose: '+m.typed+')'})))]:null,
+    miss.length?[h('p',{text:'Skills to practice:'}),miss.map(s=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:s.t})),h('button',{class:'btn ghost small',type:'button',text:'Practice',onclick:()=>startMath(a.kid,s.id,'practice')})))]:a.missed.length?null:h('p',{class:'ok',text:'No misses. Nice work.'}),
     h('div',{class:'row'},h('button',{class:'btn ghost',type:'button',text:'Back to my page',onclick:()=>{active=null;render()}}))))}
 
 /* ---------- read aloud: the child reads a word into the microphone ---------- */
@@ -328,6 +329,21 @@ function finishAloud(){const a=active,keys=Object.keys(a.res),now=Date.now();if(
   if(!a.saved){a.saved=true;put('sessions',uid(),{kid:a.kid,kind:'aloud',listId:'aloud',listName:'Read aloud: '+a.listName,at:now,day:dayKey(now),secs:Math.round((now-a.startedAt)/1000),total:keys.length,firstTry:first.length,right:[],missed})}
   $app.replaceChildren(h('h1',{text:'Reading done'}),h('section',{class:'card stack'},h('h2',{text:first.length+' of '+keys.length+' read right the first time'}),missed.length?[h('p',{class:'soft',text:'Words to read again:'}),h('div',{class:'chips'},missed.map(m=>h('span',{class:'chip',text:m.w})))]:h('p',{class:'ok',text:'Every word on the first try.'}),h('div',{class:'row'},h('button',{class:'btn ghost',type:'button',text:'Back to my page',onclick:()=>{active=null;render()}}))))}
 
+/* ---------- test practice: timed, multiple choice, in the style of school entrance tests ---------- */
+const TESTBANK=window.WW_TEST||{synonyms:[],sentences:[]};
+function toChoice(p){if(p.type==='choice')return p;const a=String(p.a),q=p.q.replace(/\s*Type (it|the answer)[^.]*\./,'').replace(/\s+$/,'');let c=[];
+  if(p.type==='num'){const n=Number(a.replace(/,/g,''));if(Number.isInteger(n)){const rev=Number(String(n).split('').reverse().join(''));c=[n+1,n-1,n+10,n-10,n*2,Math.round(n/2),n+100,n-100,rev,n+2].filter(x=>x>=0&&x!==n&&Number.isInteger(x))}else c=[n*10,n/10,n+0.1,n+0.01,1-n].map(x=>Math.round(x*100)/100).filter(x=>x>0&&x!==n)}
+  else if(p.type==='frac'){const[n,d]=a.split('/').map(Number);c=[`${n}/${d+1}`,`${n+1}/${d}`,`${d}/${n}`,`${n+d}/${d}`,`${n}/${d*2}`,`${Math.max(1,n-1)}/${d}`].filter(x=>{const[m,e]=x.split('/').map(Number);return e&&m*d!==e*n})}
+  else if(p.type==='qr'){const[qq,r]=a.split(' R ').map(Number);c=[`${qq+1} R ${r}`,`${qq} R ${r+1}`,`${Math.max(1,qq-1)} R ${r}`,`${r} R ${qq}`]}
+  c=shuffle([...new Set(c.map(String))].filter(x=>x!==a)).slice(0,3);return Object.assign({},p,{q,type:'choice',choices:shuffle([a].concat(c))})}
+function startTest(kid,section){const p=prog(kid),g=gradeOf(p),n=12;let ps=[],title,pace;
+  if(section==='verbal'){title='Test practice: word meanings';pace=35;const syn=shuffle(TESTBANK.synonyms).slice(0,8).map(([w,a,o])=>({q:'Choose the word or phrase closest in meaning to:\n'+w.toUpperCase(),a,type:'choice',choices:shuffle([a].concat(o)),steps:[w+' means '+a+'.'],hint:''})),sen=shuffle(TESTBANK.sentences).slice(0,4).map(([t,a,o])=>({q:'Choose the word that best completes the sentence.\n'+t,a,type:'choice',choices:shuffle([a].concat(o)),steps:[t.replace('___',a)],hint:''}));ps=syn.concat(sen)}
+  else{title='Test practice: math';pace=60;const pool=shuffle(MATH.units.filter(u=>(u.subj||'math')==='math'&&u.grade<=g).flatMap(u=>u.skills));for(let i=0;i<n&&pool.length;i++)ps.push(toChoice(pool[i%pool.length].gen()))}
+  if(!ps.length)return;active={type:'math',quiz:true,title,pace,kid,sid:null,steps:ps.map(x=>({k:'quiz',p:x})),i:0,startedAt:Date.now(),right:0,total:0,check:0,missed:[],qmiss:[],warm:{},saved:false};renderMath()}
+function startTestRead(kid){const lib=window.WW_READING||[];if(!lib.length)return;const done=new Set(data.sessions.filter(x=>x.kid===kid&&x.kind==='read').map(x=>x.passageId)),fresh=lib.filter(x=>!done.has(x.id));startRead(kid,pick(fresh.length?fresh:lib))}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function testCard(kid){return h('section',{class:'card'},h('h2',{text:'Test practice'}),h('p',{class:'soft small',text:'Short multiple-choice sets like the ones on school entrance tests. No hints. A clock shows your pace.'}),h('div',{class:'row'},h('button',{class:'btn ghost',type:'button',text:'Word meanings',onclick:()=>startTest(kid,'verbal')}),h('button',{class:'btn ghost',type:'button',text:'Math',onclick:()=>startTest(kid,'math')}),h('button',{class:'btn ghost',type:'button',text:'Reading passage',onclick:()=>startTestRead(kid)})))}
+
 /* ---------- views ---------- */
 let active=null,drafts={},editing=null,view='home';
 function go(v){view=v;active=null;try{speechSynthesis.cancel()}catch(e){}render();scrollTo(0,0)}
@@ -344,7 +360,7 @@ function renderKid(kid){const lv=levelOf(kid),L=LEVELS[lv.level-1];
     lists.length?lists.map(l=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:l.name}),h('span',{class:'soft small',text:(l.items||[]).length+' words · '+last(l.id)})),h('div',{class:'row'},h('button',{class:'btn ghost small',type:'button',text:'Read aloud',onclick:()=>startAloud(kid,l.name,l.items)}),h('button',{class:'btn',type:'button',text:'Start',onclick:()=>startSpell(kid,l.id,l.name,l.items,l.paper)})))):h('p',{class:'soft',text:'No word lists yet. A parent can add one on the Parent page.'}),
     tw.length?h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:'Tricky words'}),h('span',{class:'soft small',text:tw.length+' words you missed lately'})),h('button',{class:'btn ghost',type:'button',text:'Practice these',onclick:()=>startSpell(kid,'tricky','Tricky words',tw.map(findItem),false)})):null);
   const read=h('section',{class:'card'},h('h2',{text:'Reading'}),ps.length?ps.map(p=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:p.title}),h('span',{class:'soft small',text:p.text.trim().split(/\s+/).length+' words'+((p.qs||[]).length?' · '+p.qs.length+' questions':'')+(p.lvl?' · level '+p.lvl:'')+readLast(p.id)})),h('button',{class:'btn',type:'button',text:'Read',onclick:()=>startRead(kid,p)}))):h('p',{class:'soft',text:'No reading passages yet. A parent can add one on the Parent page.'}));
-  $app.replaceChildren(h('h1',{text:kid+'’s practice'}),mathCard(kid),levelCard,spell,read,mathCard(kid,'lang'))}
+  $app.replaceChildren(h('h1',{text:kid+'’s practice'}),mathCard(kid),levelCard,spell,read,mathCard(kid,'lang'),testCard(kid))}
 
 /* ---------- spelling ---------- */
 const SPEAKER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
