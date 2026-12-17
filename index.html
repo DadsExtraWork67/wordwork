@@ -88,9 +88,9 @@ main{max-width:860px;margin:0 auto;display:grid;gap:22px}
 .chip{padding:4px 12px;border-radius:99px;background:var(--bad-bg);color:var(--bad);font-size:.9rem}
 .chip.g{background:var(--good-bg);color:var(--good)}
 .passage{font-size:1.3rem;line-height:1.9;max-width:62ch;text-align:left;margin:0}
-.passage span{transition:opacity .15s}
-.passage.guided span{opacity:.22}
-.passage.guided span.cur{opacity:1;background:color-mix(in srgb,var(--sun) 28%,transparent);border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:2px 0}
+.passage>span{transition:opacity .15s}
+.passage.guided>span{opacity:.22}
+.passage.guided>span.cur{opacity:1;background:color-mix(in srgb,var(--sun) 28%,transparent);border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:2px 0}
 .choices{display:grid;gap:10px;width:100%;max-width:520px}
 .choices .btn{text-align:left}
 </style>
@@ -117,6 +117,8 @@ th{color:var(--soft);font-weight:500;border-top:0}
 .stagelabel{font-size:.85rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
 .answer{justify-items:center;width:100%}
 .choices.sym{grid-template-columns:repeat(3,1fr);max-width:300px}.choices.sym .btn{text-align:center;font-size:1.5rem}
+.passage .w{cursor:pointer;border-radius:4px}.passage .w:hover{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.defbox{width:100%;max-width:62ch;min-height:3.4em;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.defbox b{font-size:1.1rem}
 .readword{font:600 3.2rem var(--body);letter-spacing:.06em;margin:8px 0}.btn.mic{font-size:1.1rem;padding:16px 26px;border-radius:99px}
 .fact{font:800 3rem var(--display);margin:0;font-variant-numeric:tabular-nums}
 .lvl{display:inline-block;font-size:.78rem;padding:2px 10px;border-radius:99px;background:var(--line);color:var(--ink);width:max-content}.lvl.l1{background:color-mix(in srgb,var(--sun) 35%,transparent)}.lvl.l2{background:var(--good-bg);color:var(--good)}.lvl.l3{background:var(--good);color:#fff}
@@ -130,7 +132,8 @@ details.unit{border-top:1px solid var(--line);padding:10px 0}details.unit summar
 <script src="words.js?v=2"></script>
 <script src="math.js?v=3"></script>
 <script src="lang.js?v=1"></script>
-<script src="reading.js?v=2"></script>
+<script src="reading.js?v=3"></script>
+<script src="gloss.js?v=1"></script>
 <script src="test.js?v=2"></script>
 <script>
 (function(){
@@ -196,7 +199,7 @@ const progId=kid=>'progress-'+slug(kid)+'-kid';
 function prog(kid){const d=data.lists.find(l=>l.type==='progress'&&l.kid===kid);const p=d?JSON.parse(JSON.stringify(d)):{};delete p.id;return Object.assign({type:'progress',kid,grade:0,unit:0,skills:{},facts:{},name:'Math progress',items:[],archived:true},p)}
 function saveProg(p){p.at=Date.now();return put('lists',progId(p.kid),p)}
 const gradeOf=p=>p.grade||3;
-function nextSkill(p,subj){subj=subj||'math';const us=MATH.units.filter(u=>(u.subj||'math')===subj&&(subj!=='math'||u.grade===gradeOf(p))),st=subj==='math'?(p.unit||1):1;const from=us.filter(u=>u.n>=st).concat(us.filter(u=>u.n<st));for(const u of from)for(const s of u.skills)if(((p.skills[s.id]||{}).l||0)<2)return s;return null}
+function nextSkill(p,subj){subj=subj||'math';const gs=gradesFor(p),us=MATH.units.filter(u=>(u.subj||'math')===subj&&(subj!=='math'||gs.includes(u.grade))).sort((x,y)=>(x.grade-y.grade)||(x.n-y.n)),st=subj==='math'?(p.unit||1):1,g0=gradeOf(p);const from=us.filter(u=>u.grade>g0||u.n>=st).concat(us.filter(u=>u.grade===g0&&u.n<st));for(const u of from)for(const s of u.skills)if(((p.skills[s.id]||{}).l||0)<2)return s;return null}
 const dueSkills=(p,not)=>Object.keys(p.skills).filter(id=>id!==not&&skillById[id]&&p.skills[id].l>=2&&(p.skills[id].due||0)<=Date.now()).sort((a,b)=>p.skills[a].due-p.skills[b].due);
 
 const NS='http://www.w3.org/2000/svg';
@@ -251,7 +254,7 @@ function finishMath(partial){if(active.quiz)return finishQuiz(partial);const a=a
     const k=p.skills[a.sid]||{l:0,ok:0,due:0},passed=!partial&&a.check>=4;a.passed=passed;a.was=k.l;
     if(passed){if(k.l<2){k.l=2;k.ok=0;k.due=now+2*DAYMS}}else if(a.total>0&&k.l<1)k.l=1;
     k.last=now;p.skills[a.sid]=k;a.now=k.l;
-    if(a.total>0||Object.keys(a.warm).length){saveProg(p);put('sessions',uid(),{kid:a.kid,kind:s.unit.subj==='lang'?'lang':'math',listId:a.sid,listName:(s.unit.subj==='lang'?'Grammar: ':'Math: ')+s.t,at:now,day:dayKey(now),secs:Math.round((now-a.startedAt)/1000),total:a.total,firstTry:a.right,right:[],missed:a.missed.slice(0,12),check:partial?null:a.check,passed,partial:!!partial})}}
+    if(a.total>0||Object.keys(a.warm).length){saveProg(p);setTimeout(()=>syncNeeds(a.kid),50);put('sessions',uid(),{kid:a.kid,kind:s.unit.subj==='lang'?'lang':'math',listId:a.sid,listName:(s.unit.subj==='lang'?'Grammar: ':'Math: ')+s.t,at:now,day:dayKey(now),secs:Math.round((now-a.startedAt)/1000),total:a.total,firstTry:a.right,right:[],missed:a.missed.slice(0,12),check:partial?null:a.check,passed,partial:!!partial})}}
   if(partial&&!a.total){active=null;return render()}
   const nx=nextSkill(prog(a.kid),s.unit.subj);
   $app.replaceChildren(h('h1',{text:partial?'Stopped early':a.passed?'Skill passed!':'Good work'}),h('section',{class:'card stack'},
@@ -259,12 +262,12 @@ function finishMath(partial){if(active.quiz)return finishQuiz(partial);const a=a
     partial?null:h('p',{class:a.passed?'ok':'soft',text:a.passed?(a.was>=2?s.t+' is still '+LVL[a.now]+'.':s.t+' is now Proficient. It will come back for review in a couple of days.'):'You need 4 of 5 to pass. Try this skill again after a break. The lesson will be here.'}),
     h('p',{class:'soft small',text:a.right+' of '+a.total+' right in practice and the check.'}),
     h('div',{class:'row'},!partial&&a.passed&&nx?h('button',{class:'btn',type:'button',text:'Next lesson: '+nx.t,onclick:()=>startMath(a.kid,nx.id)}):null,!partial&&!a.passed?h('button',{class:'btn',type:'button',text:'Practice again',onclick:()=>startMath(a.kid,a.sid,'practice')}):null,h('button',{class:'btn ghost',type:'button',text:'Back to my page',onclick:()=>{active=null;render()}}))))}
-function mathCard(kid,subj){subj=subj||'math';const p=prog(kid),g=gradeOf(p),us=MATH.units.filter(u=>(u.subj||'math')===subj&&(subj!=='math'||u.grade===g));if(!us.length)return null;const lv=id=>(p.skills[id]||{}).l||0,nx=nextSkill(p,subj),due=dueSkills(p).length,cur=nx?nx.unit.n:(p.unit||1),isM=subj==='math';
+function mathCard(kid,subj){subj=subj||'math';const p=prog(kid),g=gradeOf(p),gs=gradesFor(p),us=MATH.units.filter(u=>(u.subj||'math')===subj&&(subj!=='math'||gs.includes(u.grade)));if(!us.length)return null;const lv=id=>(p.skills[id]||{}).l||0,nx=nextSkill(p,subj),due=dueSkills(p).length,isM=subj==='math',ul=u=>(isM&&gs.length>1?'Grade '+u.grade+' · ':'')+'Unit '+u.n;
   return h('section',{class:'card'},h('h2',{text:isM?'Math':'Grammar and word meanings'}),
-    nx?h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:(lv(nx.id)?'Keep going: ':'Next lesson: ')+nx.t}),h('span',{class:'soft small',text:'Unit '+nx.unit.n+': '+nx.unit.title+(due?' · '+due+' review '+(due>1?'questions':'question')+' first':'')})),h('button',{class:'btn',type:'button',text:'Start',onclick:()=>startMath(kid,nx.id,lv(nx.id)?'practice':'')})):h('p',{class:'ok',text:'Every skill here is Proficient or better.'}),
+    nx?h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:(lv(nx.id)?'Keep going: ':'Next lesson: ')+nx.t}),h('span',{class:'soft small',text:ul(nx.unit)+': '+nx.unit.title+(due?' · '+due+' review '+(due>1?'questions':'question')+' first':'')})),h('button',{class:'btn',type:'button',text:'Start',onclick:()=>startMath(kid,nx.id,lv(nx.id)?'practice':'')})):h('p',{class:'ok',text:'Every skill here is passed. New lessons are on the way.'}),
     isM?h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:'Math facts'}),h('span',{class:'soft small',text:factsLine(p)})),h('button',{class:'btn ghost',type:'button',text:'Practice facts',onclick:()=>startFacts(kid)})):null,
     isM?h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:'Mixed quiz'}),h('span',{class:'soft small',text:'10 test-style questions from skills you have worked on. No hints.'})),h('button',{class:'btn ghost',type:'button',text:'Take a quiz',onclick:()=>startQuiz(kid)})):null,
-    us.map(u=>{const d=h('details',{class:'unit'},h('summary',{},'Unit '+u.n+': '+u.title+' ',h('span',{class:'soft small',text:u.skills.filter(s=>lv(s.id)>=2).length+' of '+u.skills.length+' passed'})),u.skills.map(s=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:s.t}),h('span',{class:'lvl l'+lv(s.id),text:LVL[lv(s.id)]})),h('div',{class:'row'},h('button',{class:'btn ghost small',type:'button',text:'Lesson',onclick:()=>startMath(kid,s.id)}),lv(s.id)?h('button',{class:'btn ghost small',type:'button',text:'Practice',onclick:()=>startMath(kid,s.id,'practice')}):null))));d.open=isM&&u.n===cur;return d}))}
+    us.map(u=>{const d=h('details',{class:'unit'},h('summary',{},ul(u)+': '+u.title+' ',h('span',{class:'soft small',text:u.skills.filter(s=>lv(s.id)>=2).length+' of '+u.skills.length+' passed'})),u.skills.map(s=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:s.t}),h('span',{class:'lvl l'+lv(s.id),text:LVL[lv(s.id)]})),h('div',{class:'row'},h('button',{class:'btn ghost small',type:'button',text:'Lesson',onclick:()=>startMath(kid,s.id)}),lv(s.id)?h('button',{class:'btn ghost small',type:'button',text:'Practice',onclick:()=>startMath(kid,s.id,'practice')}):null))));d.open=isM&&!!nx&&u===nx.unit;return d}))}
 
 /* ---------- math facts ---------- */
 const TABLES=[2,5,10,1,0,3,4,6,9,7,8,11,12];
@@ -295,6 +298,7 @@ function mathParent(k){const p=prog(k),g=gradeOf(p),us=MATH.units.filter(u=>(u.s
   const touched=all.concat(lang).filter(s=>lv(s.id)>0);
   return[h('label',{class:'row small'},'Math grade',gsel),h('label',{class:'row small'},'Unit the class is on',usel),
     h('p',{class:'small',text:'Math: '+all.filter(s=>lv(s.id)>=2).length+' of '+all.length+' skills passed, '+all.filter(s=>lv(s.id)===3).length+' mastered. '+factsLine(p)+' Grammar: '+lang.filter(s=>lv(s.id)>=2).length+' of '+lang.length+' passed.'}),
+    needsMore(k).length?h('p',{class:'note small',text:'Running low on: '+needsMore(k).join('; ')+'. New material is added by the weekly content check.'}):null,
     touched.length?h('div',{class:'chips'},touched.map(s=>h('span',{class:'lvl l'+lv(s.id),text:s.t+': '+LVL[lv(s.id)]}))):null]}
 
 /* ---------- mixed quiz: test-style practice across skills, no hints ---------- */
@@ -340,9 +344,21 @@ function startTest(kid,section){const p=prog(kid),g=gradeOf(p),n=12;let ps=[],ti
   if(section==='verbal'){title='Test practice: word meanings';pace=35;const syn=shuffle(TESTBANK.synonyms).slice(0,8).map(([w,a,o])=>({q:'Choose the word or phrase closest in meaning to:\n'+w.toUpperCase(),a,type:'choice',choices:shuffle([a].concat(o)),steps:[w+' means '+a+'.'],hint:''})),sen=shuffle(TESTBANK.sentences).slice(0,4).map(([t,a,o])=>({q:'Choose the word that best completes the sentence.\n'+t,a,type:'choice',choices:shuffle([a].concat(o)),steps:[t.replace('___',a)],hint:''}));ps=syn.concat(sen)}
   else{title='Test practice: math';pace=60;const pool=shuffle(MATH.units.filter(u=>(u.subj||'math')==='math'&&u.grade<=g).flatMap(u=>u.skills));for(let i=0;i<n&&pool.length;i++)ps.push(toChoice(pool[i%pool.length].gen()))}
   if(!ps.length)return;active={type:'math',quiz:true,title,pace,kid,sid:null,steps:ps.map(x=>({k:'quiz',p:x})),i:0,startedAt:Date.now(),right:0,total:0,check:0,missed:[],qmiss:[],warm:{},saved:false};renderMath()}
-function startTestRead(kid){const lib=window.WW_READING||[];if(!lib.length)return;const done=new Set(data.sessions.filter(x=>x.kid===kid&&x.kind==='read').map(x=>x.passageId)),fresh=lib.filter(x=>!done.has(x.id));startRead(kid,pick(fresh.length?fresh:lib))}
+function startTestRead(kid){const lib=window.WW_READING||[];if(!lib.length)return;const fresh=lib.filter(x=>!readPassed(kid,x.id));startRead(kid,pick(fresh.length?fresh:lib))}
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function testCard(kid){return h('section',{class:'card'},h('h2',{text:'Test practice'}),h('p',{class:'soft small',text:'Short multiple-choice sets like the ones on school entrance tests. No hints. A clock shows your pace.'}),h('div',{class:'row'},h('button',{class:'btn ghost',type:'button',text:'Word meanings',onclick:()=>startTest(kid,'verbal')}),h('button',{class:'btn ghost',type:'button',text:'Math',onclick:()=>startTest(kid,'math')}),h('button',{class:'btn ghost',type:'button',text:'Reading passage',onclick:()=>startTestRead(kid)})))}
+
+/* ---------- word definitions and passage mastery ---------- */
+const GLOSS=window.WW_GLOSS||{},defCache={};
+function glossFind(w){const c=String(w).toLowerCase().replace(/[^a-z'-]/g,'').replace(/^'+|'+$/g,'');const t=[c,c.replace(/'s$/,''),c.replace(/ies$/,'y'),c.replace(/es$/,''),c.replace(/s$/,''),c.replace(/ed$/,''),c.replace(/ed$/,'e'),c.replace(/ing$/,''),c.replace(/ing$/,'e'),c.replace(/(.)\1(ed|ing)$/,'$1'),c.replace(/ly$/,'')];for(const x of t)if(GLOSS[x])return{word:x,def:GLOSS[x]};return{word:c,def:null}}
+async function onlineDef(w){if(w in defCache)return defCache[w];let out=null;try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4500);const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w),{signal:ctl.signal});clearTimeout(tm);if(r.ok){const j=await r.json();const d=j&&j[0]&&j[0].meanings&&j[0].meanings[0]&&j[0].meanings[0].definitions&&j[0].meanings[0].definitions[0];if(d&&d.definition&&d.definition.length<220)out=d.definition}}catch(e){}defCache[w]=out;return out}
+const PASSMARK=0.75;
+const readTries=(kid,id)=>data.sessions.filter(x=>x.kid===kid&&x.kind==='read'&&x.passageId===id);
+const readPassed=(kid,id)=>readTries(kid,id).some(x=>!x.qTotal||x.qRight/x.qTotal>=PASSMARK);
+function pickQs(kid,p){const qs=p.qs||[];if(qs.length<=4)return qs.slice();const last=readTries(kid,p.id)[0],asked=new Set((last&&last.asked)||[]);const fresh=shuffle(qs.filter(q=>!asked.has(q.q))),old=shuffle(qs.filter(q=>asked.has(q.q)));return fresh.concat(old).slice(0,4)}
+function needsMore(kid){const out=[],lib=window.WW_READING||[],left=lib.filter(x=>!readPassed(kid,x.id)).length;if(lib.length&&left<=2)out.push('reading passages ('+left+' left)');if(LEVELS.length&&levelOf(kid).level>=LEVELS.length-1)out.push('spelling levels (on level '+levelOf(kid).level+' of '+LEVELS.length+')');const p=prog(kid),gs=gradesFor(p),top=gs[gs.length-1],rest=MATH.units.filter(u=>(u.subj||'math')==='math'&&u.grade===top).flatMap(u=>u.skills).filter(x=>((p.skills[x.id]||{}).l||0)<2).length;if(!MATH.units.some(u=>(u.subj||'math')==='math'&&u.grade===top+1)&&rest<=3)out.push('math skills ('+rest+' left in grade '+top+')');const lang=MATH.units.filter(u=>u.subj==='lang').flatMap(u=>u.skills).filter(x=>((p.skills[x.id]||{}).l||0)<2).length;if(lang<=2)out.push('grammar skills ('+lang+' left)');return out}
+function syncNeeds(kid){const n=needsMore(kid),id='need-'+slug(kid)+'-kid',cur=data.lists.find(l=>l.id===id),same=cur&&JSON.stringify(cur.needs||[])===JSON.stringify(n);if(same||(!cur&&!n.length))return;put('lists',id,{type:'need',kid,needs:n,at:Date.now(),name:'Content running low',items:[],archived:true})}
+function gradesFor(p){const gs=[gradeOf(p)],done=g=>MATH.units.filter(u=>(u.subj||'math')==='math'&&u.grade===g).flatMap(u=>u.skills).every(x=>((p.skills[x.id]||{}).l||0)>=2),has=g=>MATH.units.some(u=>(u.subj||'math')==='math'&&u.grade===g);while(done(gs[gs.length-1])&&has(gs[gs.length-1]+1))gs.push(gs[gs.length-1]+1);return gs}
 
 /* ---------- views ---------- */
 let active=null,drafts={},editing=null,view='home';
@@ -354,12 +370,13 @@ function renderHome(){$app.replaceChildren(h('section',{class:'stack'},h('h1',{t
 
 function renderKid(kid){const lv=levelOf(kid),L=LEVELS[lv.level-1];
   const levelCard=L?h('section',{class:'card'},h('h2',{text:'My level'}),h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:'Level '+lv.level+' of '+LEVELS.length+': '+L.title}),h('span',{class:'soft small',text:lv.up?'One more great score and you move up.':'Get 9 of 10 right two times in a row to move up. A perfect score moves you up right away.'})),h('button',{class:'btn',type:'button',text:'Start',onclick:()=>startSpell(kid,'level-'+lv.level,'Level '+lv.level+': '+L.title,levelWords(kid,lv.level),false,lv.level,L.rule)}),h('button',{class:'btn ghost',type:'button',text:'Read aloud',onclick:()=>startAloud(kid,'Level '+lv.level,L.items)}))):null;
-  const lists=data.lists.filter(l=>!l.archived&&!l.type&&(l.kid===kid||l.kid==='Both')),tw=tricky(kid),ps=data.passages.filter(p=>p.kid===kid||p.kid==='Both').concat((window.WW_READING||[]).slice().sort((x,y)=>x.lvl-y.lvl));const readLast=id=>{const r=data.sessions.find(x=>x.kid===kid&&x.kind==='read'&&x.passageId===id);return r?(r.qTotal?' · last time '+r.qRight+' of '+r.qTotal:' · read before'):''};
+  const lists=data.lists.filter(l=>!l.archived&&!l.type&&(l.kid===kid||l.kid==='Both')),tw=tricky(kid),ps=data.passages.filter(p=>p.kid===kid||p.kid==='Both').concat((window.WW_READING||[]).slice().sort((x,y)=>x.lvl-y.lvl));const readLast=id=>{const r=readTries(kid,id)[0];return!r?'':readPassed(kid,id)?' · passed':' · last time '+r.qRight+' of '+r.qTotal+', new questions next time'};
   const last=id=>{const s=data.sessions.find(s=>s.kid===kid&&s.listId===id&&!s.partial);return s?'Last time: '+s.firstTry+' of '+s.total+' on the first try':'Not tried yet'};
   const spell=h('section',{class:'card'},h('h2',{text:'Word lists'}),
     lists.length?lists.map(l=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:l.name}),h('span',{class:'soft small',text:(l.items||[]).length+' words · '+last(l.id)})),h('div',{class:'row'},h('button',{class:'btn ghost small',type:'button',text:'Read aloud',onclick:()=>startAloud(kid,l.name,l.items)}),h('button',{class:'btn',type:'button',text:'Start',onclick:()=>startSpell(kid,l.id,l.name,l.items,l.paper)})))):h('p',{class:'soft',text:'No word lists yet. A parent can add one on the Parent page.'}),
     tw.length?h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:'Tricky words'}),h('span',{class:'soft small',text:tw.length+' words you missed lately'})),h('button',{class:'btn ghost',type:'button',text:'Practice these',onclick:()=>startSpell(kid,'tricky','Tricky words',tw.map(findItem),false)})):null);
-  const read=h('section',{class:'card'},h('h2',{text:'Reading'}),ps.length?ps.map(p=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:p.title}),h('span',{class:'soft small',text:p.text.trim().split(/\s+/).length+' words'+((p.qs||[]).length?' · '+p.qs.length+' questions':'')+(p.lvl?' · level '+p.lvl:'')+readLast(p.id)})),h('button',{class:'btn',type:'button',text:'Read',onclick:()=>startRead(kid,p)}))):h('p',{class:'soft',text:'No reading passages yet. A parent can add one on the Parent page.'}));
+  const read=h('section',{class:'card'},h('h2',{text:'Reading'}),ps.length?ps.map(p=>h('div',{class:'item'},h('div',{class:'meta'},h('b',{text:p.title}),h('span',{class:'soft small',text:p.text.trim().split(/\s+/).length+' words'+(p.lvl?' · level '+p.lvl:'')+readLast(p.id)})),h('button',{class:'btn',type:'button',text:'Read',onclick:()=>startRead(kid,p)}))):h('p',{class:'soft',text:'No reading passages yet. A parent can add one on the Parent page.'}));
+  if(dbState==='on')setTimeout(()=>syncNeeds(kid),0);
   $app.replaceChildren(h('h1',{text:kid+'’s practice'}),mathCard(kid),levelCard,spell,read,mathCard(kid,'lang'),testCard(kid))}
 
 /* ---------- spelling ---------- */
@@ -404,16 +421,20 @@ async function finishSpell(partial){const a=active,words=Object.keys(a.results);
 
 /* ---------- reading ---------- */
 const sentences=t=>(String(t).replace(/\s+/g,' ').trim().match(/[^.!?]+[.!?]+["'”’)\]]*\s*|[^.!?]+$/g)||[]).map(s=>s.trim()).filter(Boolean);
-function startRead(kid,p){active={type:'read',kid,p:{id:p.id,title:p.title,text:p.text,qs:p.qs||[]},phase:'ready',i:0,qi:0,qRight:0,secs:0,startedAt:0,saved:false,guided:true};renderRead()}
+function startRead(kid,p){active={type:'read',kid,p:{id:p.id,title:p.title,text:p.text,qs:pickQs(kid,p)},looked:[],def:null,phase:'ready',i:0,qi:0,qRight:0,secs:0,startedAt:0,saved:false,guided:true};renderRead()}
 addEventListener('keydown',e=>{const a=active;if(!a||a.type!=='read'||a.phase!=='reading')return;if(e.key===' '||e.key==='ArrowDown'||e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();readStep(1)}else if(e.key==='ArrowUp'||e.key==='ArrowLeft'){e.preventDefault();readStep(-1)}});
 function readStep(d){const a=active,n=sentences(a.p.text).length;if(d>0&&a.i>=n-1){a.secs=Math.round((Date.now()-a.startedAt)/1000);a.phase=a.p.qs.length?'questions':'done';a.order=null}else a.i=Math.max(0,Math.min(n-1,a.i+d));renderRead()}
 function renderRead(){const a=active,p=a.p,ss=sentences(p.text),words=p.text.trim().split(/\s+/).length;
-  if(a.phase==='ready')return $app.replaceChildren(h('h1',{text:p.title}),h('section',{class:'card stage'},h('p',{text:'One sentence lights up at a time. Read every word all the way through. If it does not make sense, read it again.'}),h('p',{class:'soft small',text:'Press Space or the Next button to move on.'}),h('button',{class:'btn',type:'button',text:'Start reading',onclick:()=>{a.phase='reading';a.startedAt=Date.now();renderRead()}}),h('button',{class:'btn ghost small',type:'button',text:'Back',onclick:()=>{active=null;render()}})));
-  if(a.phase==='reading'){const last=a.i>=ss.length-1;return $app.replaceChildren(h('h1',{text:p.title}),h('section',{class:'card stage'},h('div',{class:'count',text:'Sentence '+(a.i+1)+' of '+ss.length}),h('p',{class:'passage'+(a.guided?' guided':'')},ss.map((s,i)=>h('span',{class:i===a.i?'cur':'',text:s+' '}))),h('div',{class:'row'},h('button',{class:'btn ghost',type:'button',text:'Back one',disabled:a.i===0,onclick:()=>readStep(-1)}),h('button',{class:'btn',type:'button',text:last?'I finished':'Next',onclick:()=>readStep(1)})),h('button',{class:'btn ghost small',type:'button',text:a.guided?'Show the whole passage':'Light up one sentence',onclick:()=>{a.guided=!a.guided;renderRead()}})))}
+  if(a.phase==='ready')return $app.replaceChildren(h('h1',{text:p.title}),h('section',{class:'card stage'},h('p',{text:'One sentence lights up at a time. Read every word all the way through. If it does not make sense, read it again.'}),h('p',{class:'soft small',text:'Press Space or the Next button to move on. Click any word to see what it means.'}),h('button',{class:'btn',type:'button',text:'Start reading',onclick:()=>{a.phase='reading';a.startedAt=Date.now();renderRead()}}),h('button',{class:'btn ghost small',type:'button',text:'Back',onclick:()=>{active=null;render()}})));
+  if(a.phase==='reading'){const last=a.i>=ss.length-1,defBox=h('div',{class:'defbox','aria-live':'polite'});
+    const showDef=()=>{const d=a.def;if(!d)return defBox.replaceChildren(h('span',{class:'soft small',text:'Click a word to see what it means.'}));defBox.replaceChildren(...[h('b',{text:d.word}),h('span',{text:d.text||'Looking it up…'}),d.online?h('span',{class:'soft small',text:'From an online dictionary.'}):null,h('button',{class:'btn ghost small',type:'button',text:'Hear the word',onclick:()=>say(d.word)})].filter(Boolean))};
+    const define=async raw=>{const g=glossFind(raw);if(!g.word)return;if(!a.looked.includes(g.word))a.looked.push(g.word);if(g.def){a.def={word:g.word,text:g.def};return showDef()}const d={word:g.word,text:''};a.def=d;showDef();const o=await onlineDef(g.word);if(a.def!==d)return;d.text=o||'No definition for this word yet. Ask a grown-up, or listen to it.';d.online=!!o;if(defBox.isConnected)showDef()};
+    showDef();
+    return $app.replaceChildren(h('h1',{text:p.title}),h('section',{class:'card stage'},h('div',{class:'count',text:'Sentence '+(a.i+1)+' of '+ss.length}),h('p',{class:'passage'+(a.guided?' guided':'')},ss.map((s,i)=>h('span',{class:i===a.i?'cur':''},s.split(' ').map(w=>[h('span',{class:'w',text:w,onclick:()=>define(w)}),' '])))),defBox,h('div',{class:'row'},h('button',{class:'btn ghost',type:'button',text:'Back one',disabled:a.i===0,onclick:()=>readStep(-1)}),h('button',{class:'btn',type:'button',text:last?'I finished':'Next',onclick:()=>readStep(1)})),h('button',{class:'btn ghost small',type:'button',text:a.guided?'Show the whole passage':'Light up one sentence',onclick:()=>{a.guided=!a.guided;renderRead()}})))}
   if(a.phase==='questions'){const q=p.qs[a.qi];if(!q){a.phase='done';return renderRead()}if(!a.order)a.order=shuffle([q.a,...(q.wrong||[])]);const fb=h('div',{class:'fb','aria-live':'polite'});let locked=false;
     return $app.replaceChildren(h('h1',{text:p.title}),h('section',{class:'card stage'},h('div',{class:'count',text:'Question '+(a.qi+1)+' of '+p.qs.length}),h('h2',{text:q.q}),h('div',{class:'choices'},a.order.map(c=>h('button',{class:'btn ghost',type:'button',text:c,onclick:()=>{if(locked)return;locked=true;const ok=c===q.a;if(ok)a.qRight++;fb.replaceChildren(h('p',{class:ok?'ok':'no',text:ok?'Correct!':'The answer is: '+q.a}));setTimeout(()=>{if(active===a){a.qi++;a.order=null;renderRead()}},ok?800:2200)}}))),fb))}
-  if(!a.saved){a.saved=true;put('sessions',uid(),{kid:a.kid,kind:'read',passageId:p.id,title:p.title,at:Date.now(),day:dayKey(Date.now()),secs:a.secs,words,wpm:a.secs?Math.round(words/(a.secs/60)):0,qTotal:p.qs.length,qRight:a.qRight})}
-  $app.replaceChildren(h('h1',{text:'Finished!'}),h('section',{class:'card stack'},h('h2',{text:'You read '+words+' words.'}),p.qs.length?h('p',{text:a.qRight+' of '+p.qs.length+' questions right.'}):null,h('div',{class:'row'},h('button',{class:'btn',type:'button',text:'Back to my page',onclick:()=>{active=null;render()}}))))}
+  if(!a.saved){a.saved=true;put('sessions',uid(),{kid:a.kid,kind:'read',passageId:p.id,title:p.title,at:Date.now(),day:dayKey(Date.now()),secs:a.secs,words,wpm:a.secs?Math.round(words/(a.secs/60)):0,qTotal:p.qs.length,qRight:a.qRight,asked:p.qs.map(q=>q.q),looked:(a.looked||[]).slice(0,30)});syncNeeds(a.kid)}
+  $app.replaceChildren(h('h1',{text:'Finished!'}),h('section',{class:'card stack'},h('h2',{text:'You read '+words+' words.'}),p.qs.length?h('p',{class:a.qRight/p.qs.length>=PASSMARK?'ok':'soft',text:a.qRight+' of '+p.qs.length+' questions right. '+(a.qRight/p.qs.length>=PASSMARK?'Passage passed!':'Read it once more. You will get new questions.')}):null,h('div',{class:'row'},p.qs.length&&a.qRight/p.qs.length<PASSMARK?h('button',{class:'btn',type:'button',text:'Read it again',onclick:()=>{const full=(window.WW_READING||[]).concat(data.passages).find(x=>x.id===p.id);startRead(a.kid,full||p)}}):null,h('button',{class:'btn'+(p.qs.length&&a.qRight/p.qs.length<PASSMARK?' ghost':''),type:'button',text:'Back to my page',onclick:()=>{active=null;render()}}))))}
 
 /* ---------- parent ---------- */
 function parseWords(t){const out=[],seen=new Set;for(const line of String(t).split(/\n/)){if(!line.trim())continue;const parts=line.includes('|')?[line]:line.split(',');for(const part of parts){const[w,s]=part.split('|').map(x=>x.trim());if(!w||seen.has(norm(w)))continue;seen.add(norm(w));out.push({w,s:s||''})}}return out.slice(0,40)}
