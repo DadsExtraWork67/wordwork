@@ -128,7 +128,7 @@ details.unit{border-top:1px solid var(--line);padding:10px 0}details.unit summar
 
 <script src="config.js?v=2"></script>
 <script src="words.js?v=2"></script>
-<script src="math.js?v=2"></script>
+<script src="math.js?v=3"></script>
 <script src="lang.js?v=1"></script>
 <script src="reading.js?v=1"></script>
 <script src="test.js?v=1"></script>
@@ -289,7 +289,7 @@ function finishFacts(){const a=active,keys=Object.keys(a.res);if(!keys.length){a
     a.sum={right,fast,total:keys.length};saveProg(p);put('sessions',uid(),{kid:a.kid,kind:'facts',listId:'facts',listName:'Math facts'+(a.table!=null?': ×'+a.table:''),at:now,day:dayKey(now),secs:Math.round((now-a.startedAt)/1000),total:keys.length,firstTry:right,fast,right:[],missed})}
   const s=a.sum;$app.replaceChildren(h('h1',{text:'Facts done'}),h('section',{class:'card stack'},h('h2',{text:s.right+' of '+s.total+' correct'}),h('p',{text:s.fast+' were fast (under 4 seconds).'}),h('p',{class:'soft',text:factsLine(prog(a.kid))}),h('div',{class:'row'},h('button',{class:'btn',type:'button',text:'Go again',onclick:()=>startFacts(a.kid)}),h('button',{class:'btn ghost',type:'button',text:'Back to my page',onclick:()=>{active=null;render()}}))))}
 function mathParent(k){const p=prog(k),g=gradeOf(p),us=MATH.units.filter(u=>(u.subj||'math')==='math'&&u.grade===g),all=us.flatMap(u=>u.skills),lv=id=>(p.skills[id]||{}).l||0,lang=MATH.units.filter(u=>u.subj==='lang').flatMap(u=>u.skills);
-  const gsel=h('select',{id:'grade-'+slug(k),'aria-label':'Math grade for '+k},[3,4].map(x=>h('option',{value:String(x),text:'Grade '+x})));gsel.value=String(g);
+  const gsel=h('select',{id:'grade-'+slug(k),'aria-label':'Math grade for '+k},[3,4,5].map(x=>h('option',{value:String(x),text:'Grade '+x})));gsel.value=String(g);
   const usel=h('select',{id:'unit-'+slug(k),'aria-label':'Class unit for '+k},us.map(u=>h('option',{value:String(u.n),text:'Unit '+u.n+': '+u.title})));usel.value=String(p.unit||1);
   const save=async()=>{const q=prog(k);q.grade=Number(gsel.value);q.unit=gsel.value===String(g)?Number(usel.value):1;await saveProg(q);render()};gsel.addEventListener('change',save);usel.addEventListener('change',save);
   const touched=all.concat(lang).filter(s=>lv(s.id)>0);
