@@ -344,7 +344,7 @@ function mathParent(k){const p=prog(k),g=gradeOf(p),us=MATH.units.filter(u=>(u.s
 /* ---------- mixed quiz: test-style practice across skills, no hints ---------- */
 function startQuiz(kid){const p=prog(kid),g=gradeOf(p),nx=nextSkill(p),curN=nx?nx.unit.n:99;const upto=MATH.units.filter(u=>(u.subj||'math')==='math'&&u.grade===g&&u.n<=Math.max(curN,p.unit||1)).flatMap(u=>u.skills);const seen=upto.filter(s=>((p.skills[s.id]||{}).l||0)>=1);let pool=shuffle(seen.length>=5?seen:upto);if(!pool.length)return;const steps=[];for(let i=0;i<10;i++)steps.push({k:'quiz',sid:pool[i%pool.length].id});
   active={type:'math',quiz:true,kid,sid:steps[0].sid,steps,i:0,startedAt:Date.now(),right:0,total:0,check:0,missed:[],qmiss:[],warm:{},saved:false};renderMath()}
-function finishQuiz(partial){const a=active;if(!a.total){active=null;return render()}
+function finishQuiz(partial){const a=active,now=Date.now();if(!a.total){active=null;return render()}
   if(!a.saved)recordMath(a,partial,Date.now());
   const miss=[...new Set(a.qmiss)].map(id=>skillById[id]).filter(Boolean);
   $app.replaceChildren(h('h1',{text:'Quiz finished'}),h('section',{class:'card stack'},h('h2',{text:a.right+' of '+a.total+' correct'}),h('p',{class:'soft',text:'Time: '+mmss((now-a.startedAt)/1000)+(a.pace?'. That is about '+Math.max(1,Math.round((now-a.startedAt)/1000/a.total))+' seconds for each question. A real entrance test allows about '+a.pace+' seconds.':'. On a real test, check each answer before you move on.')}),a.pace&&a.missed.length?[h('p',{text:'Questions to look at again:'}),h('ol',{class:'steps'},a.missed.slice(0,8).map(m=>h('li',{text:m.w.split('\n').pop()+'  (you chose: '+m.typed+')'})))]:null,
